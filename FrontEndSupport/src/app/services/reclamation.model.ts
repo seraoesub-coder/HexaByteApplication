@@ -80,3 +80,50 @@ export interface HistoriqueStatut {
 }
 
 
+export type ZoneStatus = 'available' | 'occupied' | 'in_maintenance' | 'closed';
+export type SessionStatus = 'active' | 'closed';
+
+export interface CreateZoneRequest {
+  code: string;
+  name?: string;
+  serialChar?: string;
+}
+
+export interface OpenSessionRequest {
+  agentPseudo?: string;
+  token?: string;
+}
+
+export interface CloseSessionRequest {
+  reason?: string;
+  nextZoneStatus?: ZoneStatus;
+}
+
+export interface ZoneStatusRequest {
+  status: ZoneStatus;
+  agentPseudo?: string;
+  token?: string;
+  reason?: string;
+}
+
+export interface ZoneSessionResponse {
+  id: number;
+  zoneId: number;
+  zoneCode: string;
+  agentPseudo: string;
+  sessionToken: string | null;
+  status: SessionStatus;
+  closeReason: string | null;
+  openedAt: string;
+  closedAt: string | null;
+}
+
+export interface ZoneStateResponse {
+  id: number;
+  code: string;
+  name: string;
+  status: ZoneStatus;
+  agentPseudo: string | null;
+  serialChar: string;
+  updatedAt: string;
+}

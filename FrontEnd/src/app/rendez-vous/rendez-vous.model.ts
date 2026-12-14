@@ -14,6 +14,7 @@ export interface RendezVous {
   dureeMinutes: number;
   adresse: string;              // reprise automatiquement du profil du client
   motif: string | null;
+  prix: number | null;             // en euros, null si non encore fixé
   reclamationReference: string | null;
   technicien: Technicien | null;
   dateCreation: string;

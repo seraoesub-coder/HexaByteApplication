@@ -1,0 +1,104 @@
+/* Décommentez ou gardez selon votre version de Tailwind :
+@import "tailwindcss";
+*/
+
+/* Zone d'animation du badge RFID et du lecteur port série */
+.rfid-track {
+  position: relative;
+  height: 78px;
+  border-radius: 12px;
+  background: #111827;
+  border: 1px dashed #374151;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  overflow: hidden;
+}
+
+.rfid-reader {
+  width: 68px;
+  height: 54px;
+  border-radius: 10px;
+  border: 1px solid #4b5563;
+  background: #1f2937;
+  color: #d1d5db;
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.25s ease;
+}
+
+.rfid-reader--ready {
+  border-color: #22c55e;
+  background: rgba(34, 197, 94, 0.18);
+  color: #86efac;
+}
+
+.rfid-badge {
+  width: 158px;
+  height: 54px;
+  border-radius: 10px;
+  padding: 0 10px;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: background 0.25s ease, transform 0.35s ease, box-shadow 0.25s ease;
+}
+
+.rfid-badge--red {
+  background: linear-gradient(135deg, #ef4444, #991b1b);
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.35);
+}
+
+.rfid-badge--green {
+  background: linear-gradient(135deg, #22c55e, #15803d);
+  box-shadow: 0 0 16px rgba(34, 197, 94, 0.45);
+}
+
+.rfid-badge--slide {
+  animation: rfidSlideToReader 1.7s ease-in-out infinite;
+}
+
+.rfid-badge--unlock {
+  transform: translateX(-34px) scale(1.03);
+}
+
+.rfid-chip {
+  width: 20px;
+  height: 15px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  flex-shrink: 0;
+}
+
+@keyframes rfidSlideToReader {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(-28px);
+  }
+}
+
+/* Scrollbar sombre optionnelle */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #111827;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #374151;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #4b5563;
+}

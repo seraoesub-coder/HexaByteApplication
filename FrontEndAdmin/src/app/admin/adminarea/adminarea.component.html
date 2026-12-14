@@ -1,0 +1,606 @@
+  <!-- Accès autorisé -->
+<div class="min-h-screen bg-transparent text-white p-4 sm:p-6">
+  <div class="max-w-6xl mx-auto space-y-8">
+
+    <!-- Bouton projet externe -->
+    <div class="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-gray-900/75 border border-white/10">
+      <span class="text-xs font-mono text-emerald-300">HEXABYTE • CONSOLE ADMIN</span>
+      <button
+        type="button"
+        (click)="openExternalProject()"
+        class="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white cursor-pointer"
+      >
+        Ouvrir projet externe ↗
+      </button>
+    </div>
+
+    <!-- Ligne 1 : Bienvenue Admin (sans afficher admin@hexabyte.tn) + Horloge -->
+    <section class="p-5 rounded-2xl bg-gray-900/70 border border-white/10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div>
+        <div class="text-[11px] font-mono uppercase text-blue-300">Ligne 1</div>
+        <h1 class="text-lg font-bold text-white">{{ welcomeMessage }}</h1>
+      </div>
+      <div class="px-3.5 py-2 rounded-xl bg-gray-950 border border-white/10 font-mono text-xs text-emerald-300">
+        {{ currentClock | date:'dd/MM/yyyy HH:mm:ss' }}
+      </div>
+    </section>
+
+    <!-- Ligne 2 : Note personnelle dans file.txt -->
+    <section class="p-5 rounded-2xl bg-gray-900/70 border border-white/10 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <label for="personalFileTextarea" class="text-sm font-bold text-blue-300">
+          Ligne 2 • Note personnelle ({{ personalFileName }})
+        </label>
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold cursor-pointer">
+            Ouvrir .txt
+            <input type="file" accept=".txt" (change)="openTxtFile($event)" class="hidden" />
+          </label>
+          <button
+            type="button"
+            (click)="readTxtFile()"
+            class="px-3 py-1.5 rounded-xl bg-blue-600/85 hover:bg-blue-500 text-xs font-semibold text-white cursor-pointer"
+          >
+            Lire
+          </button>
+          <button
+            type="button"
+            (click)="writeTxtFile()"
+            class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white cursor-pointer"
+          >
+            Écrire / Sauvegarder
+          </button>
+        </div>
+      </div>
+
+      <textarea
+        id="personalFileTextarea"
+        [(ngModel)]="personalNoteText"
+        rows="4"
+        placeholder="Contenu de file.txt..."
+        class="w-full rounded-xl bg-gray-950 border border-white/15 focus:border-blue-400 p-3 text-xs font-mono text-white placeholder-gray-400 focus:outline-none"
+      ></textarea>
+
+      <div *ngIf="noteStatusMessage" class="text-xs font-mono text-emerald-300">
+        {{ noteStatusMessage }}
+      </div>
+    </section>
+
+    <!-- Ligne 3 : Espace Superviseur -->
+    <section class="p-5 rounded-2xl bg-gray-900/70 border border-white/10 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div class="text-[11px] font-mono uppercase text-blue-300">Ligne 3</div>
+          <h2 class="text-sm font-bold text-white">Espace Superviseur</h2>
+        </div>
+
+        <span
+          *ngIf="supervisorChoice === 'ACCES_GARANTI'"
+          class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-semibold bg-emerald-500/15 border border-emerald-400/30 text-emerald-300"
+        >
+          <span>🔓</span>
+          <span>acces garanti ({{ formattedSupervisorTimer }})</span>
+        </span>
+
+        <span
+          *ngIf="supervisorChoice === 'REMISE_DES_CLES'"
+          class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-semibold bg-amber-500/15 border border-amber-400/30 text-amber-300"
+        >
+          <span>🔑</span>
+          <span>Remise des clé</span>
+        </span>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3">
+        <label class="text-xs text-gray-300">
+          Durée (min) :
+          <input
+            type="number"
+            min="1"
+            max="240"
+            [(ngModel)]="durationMinutes"
+            class="ml-1 w-20 rounded-xl bg-gray-950 border border-white/15 px-2.5 py-1.5 text-xs font-mono text-emerald-300"
+          />
+        </label>
+
+        <button
+          type="button"
+          (click)="setAccesGaranti()"
+          class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer"
+        >
+          <span>🔓</span>
+          <span>acces garanti</span>
+        </button>
+
+        <button
+          type="button"
+          (click)="setRemiseDesCles()"
+          class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-amber-600 hover:bg-amber-500 text-white cursor-pointer"
+        >
+          <span>🔑</span>
+          <span>Remise des clé</span>
+        </button>
+
+        <button
+          type="button"
+          (click)="addSampleReport()"
+          class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 text-gray-200 cursor-pointer"
+        >
+          + Générer rapport
+        </button>
+
+        <button
+          type="button"
+          (click)="reportsModalOpen = true"
+          class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white cursor-pointer"
+        >
+          Voir rapports ({{ supervisorReports.length }})
+        </button>
+      </div>
+    </section>
+
+    <!-- Ligne 4 : Espace Zones -->
+    <section class="p-5 rounded-2xl bg-gray-900/70 border border-white/10 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div class="text-[11px] font-mono uppercase text-blue-300">Ligne 4 • Nota : requêtes https non actives</div>
+          <h2 class="text-sm font-bold text-white">Espace Zones (Qui opère & Statut)</h2>
+        </div>
+
+        <button
+          type="button"
+          (click)="showAllZones = !showAllZones"
+          class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 text-gray-200 cursor-pointer"
+        >
+          {{ showAllZones ? 'Afficher sélection limitée' : ('Afficher toutes les zones (' + zones.length + ')') }}
+        </button>
+      </div>
+
+      <div class="flex flex-wrap gap-2">
+        <input
+          type="text"
+          [(ngModel)]="newZoneCode"
+          placeholder="Code (ex. ZONE-5)"
+          class="rounded-xl bg-gray-950 border border-white/15 px-3 py-1.5 text-xs text-white w-32"
+        />
+        <input
+          type="text"
+          [(ngModel)]="newZoneNom"
+          placeholder="Nom zone"
+          class="rounded-xl bg-gray-950 border border-white/15 px-3 py-1.5 text-xs text-white w-40"
+        />
+        <input
+          type="text"
+          [(ngModel)]="newZoneOperateur"
+          placeholder="Opérateur"
+          class="rounded-xl bg-gray-950 border border-white/15 px-3 py-1.5 text-xs text-white w-44"
+        />
+        <select
+          [(ngModel)]="newZoneStatut"
+          class="rounded-xl bg-gray-950 border border-white/15 px-3 py-1.5 text-xs font-mono text-emerald-300"
+        >
+          <option value="available">available</option>
+          <option value="occupied">occupied</option>
+          <option value="in_maintenance">in_maintenance</option>
+          <option value="closed">closed</option>
+        </select>
+        <input
+          type="text"
+          [(ngModel)]="newZoneMotif"
+          placeholder="Motif"
+          class="rounded-xl bg-gray-950 border border-white/15 px-3 py-1.5 text-xs text-white w-44"
+        />
+        <button
+          type="button"
+          (click)="addZone()"
+          class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer"
+        >
+          + Ajouter
+        </button>
+      </div>
+
+      <div class="overflow-x-auto rounded-xl border border-white/10">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-gray-950/80 text-gray-300 uppercase text-[11px]">
+            <tr>
+              <th class="py-2.5 px-3">Zone</th>
+              <th class="py-2.5 px-3">Opérateur</th>
+              <th class="py-2.5 px-3">Statut</th>
+              <th class="py-2.5 px-3">Motif</th>
+              <th class="py-2.5 px-3 text-right">PATCH</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-white/10">
+            <tr *ngFor="let z of visibleZones">
+              <td class="py-2.5 px-3 font-mono text-blue-300">{{ z.code }} — {{ z.nom }}</td>
+              <td class="py-2.5 px-3 text-gray-200">{{ z.operateur }}</td>
+              <td class="py-2.5 px-3 font-mono text-emerald-300">{{ z.statut }}</td>
+              <td class="py-2.5 px-3 text-gray-300">{{ z.motif || '—' }}</td>
+              <td class="py-2.5 px-3 text-right">
+                <button
+                  type="button"
+                  (click)="openZonePatchModal(z)"
+                  class="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold cursor-pointer"
+                >
+                  Patch zone
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Ligne 5 : Entretien Techniciens & Gestion -->
+    <section class="p-5 rounded-2xl bg-gray-900/70 border border-white/10 space-y-4">
+      <div>
+        <div class="text-[11px] font-mono uppercase text-blue-300">Ligne 5 • NOTA : requêtes https non actives</div>
+        <h2 class="text-sm font-bold text-white">Entretien Techniciens & Gestion</h2>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div
+          *ngFor="let c of candidates"
+          class="p-4 rounded-xl bg-gray-950 border border-white/10 text-xs space-y-2"
+        >
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="font-bold text-white">{{ c.prenom }} {{ c.nom }} • Niv. {{ c.niveauExperience }}/5</div>
+              <div class="text-emerald-300 font-semibold">Entreprise précédente : {{ c.previousCompany }}</div>
+              <div class="text-gray-400 font-mono">Tél : {{ c.telephone }}</div>
+            </div>
+            <span class="px-2 py-0.5 rounded bg-white/10 font-mono text-[11px]">{{ c.decision }}</span>
+          </div>
+
+          <p class="text-gray-300 leading-relaxed">{{ c.cvSummary }}</p>
+
+          <div class="flex gap-2 pt-1">
+            <button
+              type="button"
+              (click)="decideCandidate(c, 'ACCEPTE')"
+              class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold cursor-pointer"
+            >
+              Accepter
+            </button>
+            <button
+              type="button"
+              (click)="decideCandidate(c, 'REFUSE')"
+              class="px-3 py-1 rounded-lg bg-red-600/80 hover:bg-red-500 text-white font-semibold cursor-pointer"
+            >
+              Refuser
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ajout / Modification technicien -->
+      <div class="flex flex-wrap gap-2 items-center p-3 rounded-xl bg-gray-950/75 border border-white/10 text-xs">
+        <input
+          type="text"
+          [(ngModel)]="techForm.nom"
+          placeholder="Nom"
+          class="rounded-lg bg-gray-900 border border-white/15 px-2.5 py-1.5 text-white w-28"
+        />
+        <input
+          type="text"
+          [(ngModel)]="techForm.prenom"
+          placeholder="Prénom"
+          class="rounded-lg bg-gray-900 border border-white/15 px-2.5 py-1.5 text-white w-28"
+        />
+        <input
+          type="text"
+          [(ngModel)]="techForm.telephone"
+          placeholder="Téléphone"
+          class="rounded-lg bg-gray-900 border border-white/15 px-2.5 py-1.5 text-white w-32"
+        />
+        <input
+          type="number"
+          min="1"
+          max="5"
+          [(ngModel)]="techForm.niveauExperience"
+          class="rounded-lg bg-gray-900 border border-white/15 px-2.5 py-1.5 text-emerald-300 w-20"
+        />
+        <button
+          type="button"
+          (click)="saveTechnicien()"
+          class="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold cursor-pointer"
+        >
+          {{ editingTechId !== null ? 'Enregistrer' : '+ Ajouter' }}
+        </button>
+        <button
+          *ngIf="editingTechId !== null"
+          type="button"
+          (click)="cancelEditTechnicien()"
+          class="px-3 py-1.5 rounded-lg bg-white/10 text-gray-200 cursor-pointer"
+        >
+          Annuler
+        </button>
+      </div>
+
+      <!-- Table des techniciens -->
+      <div class="overflow-x-auto rounded-xl border border-white/10">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-gray-950/80 text-gray-300 uppercase text-[11px]">
+            <tr>
+              <th class="py-2.5 px-3">ID</th>
+              <th class="py-2.5 px-3">Nom & Prénom</th>
+              <th class="py-2.5 px-3">Téléphone</th>
+              <th class="py-2.5 px-3">Exp.</th>
+              <th class="py-2.5 px-3">Actif</th>
+              <th class="py-2.5 px-3 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-white/10">
+            <tr *ngFor="let t of techniciens">
+              <td class="py-2.5 px-3 font-mono text-blue-300">#{{ t.id }}</td>
+              <td class="py-2.5 px-3 font-semibold text-white">{{ t.nom }} {{ t.prenom }}</td>
+              <td class="py-2.5 px-3 font-mono text-gray-200">{{ t.telephone }}</td>
+              <td class="py-2.5 px-3 font-mono text-emerald-300">{{ t.niveauExperience }}/5</td>
+              <td class="py-2.5 px-3 font-mono">{{ t.actif ? 'Oui' : 'Non' }}</td>
+              <td class="py-2.5 px-3 text-right space-x-1.5">
+                <button
+                  type="button"
+                  (click)="patchTechnicienStatut(t)"
+                  class="px-2.5 py-1 rounded bg-white/10 hover:bg-white/20 text-gray-200 cursor-pointer"
+                >
+                  Patch
+                </button>
+                <button
+                  type="button"
+                  (click)="startEditTechnicien(t)"
+                  class="px-2.5 py-1 rounded bg-blue-600/80 hover:bg-blue-500 text-white cursor-pointer"
+                >
+                  Modifier
+                </button>
+                <button
+                  type="button"
+                  (click)="deleteTechnicien(t.id)"
+                  class="px-2.5 py-1 rounded bg-red-600/80 hover:bg-red-500 text-white cursor-pointer"
+                >
+                  Supprimer
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Ligne 6 : Data Analytics -->
+    <section class="p-5 rounded-2xl bg-gray-900/70 border border-white/10 space-y-3">
+      <div class="text-[11px] font-mono uppercase text-blue-300">Ligne 6</div>
+      <h2 class="text-sm font-bold text-white">Data Analytics</h2>
+
+      <div class="p-4 rounded-xl bg-gray-950 border border-white/10 space-y-2">
+        <div class="text-xs font-mono text-gray-300 break-all">
+          Fichier cible : {{ pbixFilePath }}
+        </div>
+        <button
+          type="button"
+          (click)="executePbixFile()"
+          class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white cursor-pointer"
+        >
+          Exécuter HexaByteApplication_DashBoard.pbix
+        </button>
+        <div *ngIf="analyticsActionStatus" class="text-xs font-mono text-amber-300 pt-1">
+          {{ analyticsActionStatus }}
+        </div>
+      </div>
+    </section>
+
+    <!-- Ligne 7 : Monitoring Prometheus & Grafana -->
+    <section class="p-5 rounded-2xl bg-gray-900/70 border border-white/10 space-y-3">
+      <div class="text-[11px] font-mono uppercase text-blue-300">Ligne 7 • NOTA : routes fonctionnelles</div>
+      <h2 class="text-sm font-bold text-white">Monitoring Prometheus & Grafana</h2>
+
+      <div class="p-4 rounded-xl bg-gray-950 border border-white/10 flex flex-wrap items-center gap-8">
+        <a
+          [href]="prometheusUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="flex flex-col items-center justify-center w-36 h-28 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-amber-300 transition"
+        >
+          <span class="text-3xl">🔥</span>
+          <span class="text-xs font-bold mt-1">Prometheus</span>
+          <span class="text-[11px] font-mono">:9090</span>
+        </a>
+
+        <a
+          [href]="grafanaUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="flex flex-col items-center justify-center w-36 h-28 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-emerald-300 transition"
+        >
+          <span class="text-3xl">📊</span>
+          <span class="text-xs font-bold mt-1">Grafana</span>
+          <span class="text-[11px] font-mono">:3000</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- Ligne 8 : Email section -->
+    <section class="p-5 rounded-2xl bg-gray-900/70 border border-white/10 space-y-4">
+      <div>
+        <div class="text-[11px] font-mono uppercase text-blue-300">Ligne 8</div>
+        <h2 class="text-sm font-bold text-white">Section Email</h2>
+      </div>
+
+      <div class="grid grid-cols-1 gap-3">
+        <input
+          type="email"
+          [(ngModel)]="mailInputEmail"
+          placeholder="Email (ex. hexabyte@gmail.com)"
+          class="w-full rounded-xl bg-gray-950 border border-white/15 focus:border-blue-400 px-3.5 py-2 text-xs text-white placeholder-gray-400 focus:outline-none"
+        />
+        <textarea
+          [(ngModel)]="mailInputBody"
+          rows="3"
+          placeholder="Corps du message..."
+          class="w-full rounded-xl bg-gray-950 border border-white/15 focus:border-blue-400 p-3 text-xs text-white placeholder-gray-400 focus:outline-none"
+        ></textarea>
+        <div>
+          <button
+            type="button"
+            (click)="addMailEntry()"
+            class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white cursor-pointer"
+          >
+            Ajouter message
+          </button>
+        </div>
+      </div>
+
+ 
+    </section>
+
+  <section class="p-4 rounded-2xl bg-gray-900/70 border border-white/10 space-y-2.5">
+  <div class="flex items-center justify-between">
+    <span class="text-xs font-bold text-white">notes.txt</span>
+    <span class="text-[11px] font-mono text-gray-400">localStorage</span>
+  </div>
+
+  <textarea
+    [(ngModel)]="txtContent"
+    rows="2"
+    placeholder="Type text..."
+    class="w-full p-2.5 rounded-xl bg-gray-950 border border-white/10 text-xs font-mono text-white"
+  ></textarea>
+
+  <button
+    type="button"
+    (click)="saveTxtIllusion()"
+    class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white cursor-pointer"
+  >
+    Save
+  </button>
+
+  <pre class="p-2.5 rounded-xl bg-black/70 border border-white/10 text-xs font-mono text-emerald-300 whitespace-pre-wrap min-h-[2.5rem]">{{ savedTxtContent || '(empty)' }}</pre>
+</section>
+    <!-- Separate Footer Section -->
+    <footer class="w-full bg-blue-900 text-white text-center py-6 mt-20 rounded-2xl shadow-lg transition-all duration-300">
+      <p class="text-xl">&copy; 2026 Hexabyte - Tous droits réservés.</p>
+    </footer>
+
+  </div>
+
+  <!-- Modale Rapports Superviseur -->
+  <div
+    *ngIf="reportsModalOpen"
+    (click)="reportsModalOpen = false"
+    class="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
+  >
+    <div
+      (click)="$event.stopPropagation()"
+      class="w-full max-w-xl max-h-[85vh] overflow-y-auto rounded-2xl bg-gray-900 border border-white/15 p-5 space-y-4"
+    >
+      <div class="flex items-center justify-between border-b border-white/10 pb-3">
+        <h3 class="text-sm font-bold text-white">Rapports Superviseur</h3>
+        <button
+          type="button"
+          (click)="reportsModalOpen = false"
+          class="px-2.5 py-1 rounded bg-white/10 text-xs cursor-pointer"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div class="space-y-2.5">
+        <div
+          *ngFor="let r of supervisorReports"
+          class="p-3 rounded-xl bg-gray-950 border border-white/10 text-xs space-y-1"
+        >
+          <div class="flex justify-between font-mono text-[11px] text-emerald-300">
+            <span>{{ r.zone }} • {{ r.category }}</span>
+            <span>{{ r.createdAt }}</span>
+          </div>
+          <p class="text-gray-200">{{ r.summary }}</p>
+        </div>
+      </div>
+
+      <div class="flex justify-end">
+        <button
+          type="button"
+          (click)="reportsModalOpen = false"
+          class="px-4 py-1.5 rounded-xl bg-blue-600 text-xs font-semibold cursor-pointer"
+        >
+          Fermer
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale PATCH Zone avec motif et confirmation -->
+  <div
+    *ngIf="zoneModalOpen && editingZone"
+    (click)="closeZoneModal()"
+    class="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
+  >
+    <div
+      (click)="$event.stopPropagation()"
+      class="w-full max-w-lg rounded-2xl bg-gray-900 border border-white/15 p-5 space-y-4 text-xs"
+    >
+      <div class="flex items-center justify-between border-b border-white/10 pb-3">
+        <h3 class="text-sm font-bold text-white">
+          Modifier zone : {{ editingZone.code }} ({{ editingZone.nom }})
+        </h3>
+        <button
+          type="button"
+          (click)="closeZoneModal()"
+          class="px-2.5 py-1 rounded bg-white/10 cursor-pointer"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-gray-300 mb-1">Statut</label>
+          <select
+            [(ngModel)]="modalZoneStatut"
+            class="w-full rounded-xl bg-gray-950 border border-white/15 px-3 py-2 font-mono text-emerald-300"
+          >
+            <option value="available">available</option>
+            <option value="occupied">occupied</option>
+            <option value="in_maintenance">in_maintenance</option>
+            <option value="closed">closed</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-gray-300 mb-1">Opérateur</label>
+          <input
+            type="text"
+            [(ngModel)]="modalZoneOperateur"
+            class="w-full rounded-xl bg-gray-950 border border-white/15 px-3 py-2 text-white"
+          />
+        </div>
+
+        <div>
+          <label class="block text-gray-300 mb-1">Motif</label>
+          <textarea
+            [(ngModel)]="modalZoneMotif"
+            rows="3"
+            placeholder="Saisissez le motif du changement..."
+            class="w-full rounded-xl bg-gray-950 border border-white/15 p-3 text-white"
+          ></textarea>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button
+          type="button"
+          (click)="closeZoneModal()"
+          class="px-4 py-2 rounded-xl bg-white/10 text-gray-200 cursor-pointer"
+        >
+          Annuler
+        </button>
+        <button
+          type="button"
+          (click)="confirmZonePatch()"
+          class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold cursor-pointer"
+        >
+          Confirmer PATCH
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

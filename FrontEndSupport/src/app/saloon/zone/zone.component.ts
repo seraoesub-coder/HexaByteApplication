@@ -1,9 +1,12 @@
 import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+import { finalize } from 'rxjs';
 import { ReclamationService } from '../../services/reclamation.service';
-import { CarnetEntree, Reclamation, SupportReclamationResponse } from '../../services/reclamation.model';
+import { CarnetEntree, SupportReclamationResponse } from '../../services/reclamation.model';
+import { SessionService } from '../../core/services/session.service';
+import { ZoneSessionService } from '../../services/zone_session.service';
 
 export interface NotificationItem {
   id: number;
@@ -19,11 +22,17 @@ export interface NotificationItem {
   templateUrl: './zone.component.html',
   styleUrls: ['./zone.component.css']
 })
+export class ZoneComponent implements OnInit, OnDestroy {
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
+  private session = inject(SessionService);
+  private zoneSessionService = inject(ZoneSessionService);
+  private reclamationService = inject(ReclamationService);
 
-export class ZoneComponent implements OnInit{
-
-  agentName: string = 'Karim Mansour';
+  agentName: string = 'Agent Support';
   agentRole: string = 'Agent Support Senior';
+  activeZoneCode: string | null = null;
+  isLoggingOut: boolean = false;
 
   currentTimeFormatted: string = '';
   private clockInterval: any;
@@ -44,38 +53,33 @@ export class ZoneComponent implements OnInit{
   errorMessage: string = '';
 
   isClientModalOpen: boolean = false;
-  selectedClient: any | null = null; 
+  selectedClient: any | null = null;
   selectedReclamationRef: string = '';
 
   messagesConversation: any[] = [];
   reponseClientTexte: string = '';
   carnetEntrees: CarnetEntree[] = [];
   chargementCarnet = false;
-  isConversationOpen: boolean = false; // Pour ouvrir la grande vue de discussion
+  isConversationOpen: boolean = false;
 
-  // ➔ On fusionne en une seule source de vérité (reclamations)
   reclamations: SupportReclamationResponse[] = [];
   isLoading = true;
 
-
-  // Variables d'état pour la modale enrichie
   messagesList: any[] = [];
   reponseMessage: string = '';
   carnetNote: string = '';
   isClotureConfirmed: boolean = false;
-  
+
   rendezVousList: any[] = [];
   selectedRendezVousId: number | null = null;
   rendezVousRealise: boolean = false;
-  carnetSupportNote = ''
-  
-  motifRealisation = '';
+  carnetSupportNote = '';
 
+  motifRealisation = '';
   motifCloture = '';
 
-  constructor(private reclamationService: ReclamationService) {}
-
   ngOnInit(): void {
+    this.loadAgentIdentity();
     this.loadReclamations();
     this.startClock();
     this.chargerRendezVous();
@@ -87,14 +91,126 @@ export class ZoneComponent implements OnInit{
     }
   }
 
- loadReclamations(): void {
+  private loadAgentIdentity(): void {
+    const queryAgent = this.route.snapshot.queryParamMap.get('agent');
+    const storedAgent = localStorage.getItem('hexabyte_active_agent_name');
+
+    const s = this.session as any;
+    const user =
+      s.getUser?.() ??
+      s.getCurrentUser?.() ??
+      s.user ??
+      s.currentUser ??
+      this.readStoredUser();
+
+    const sessionAgent =
+      user?.fullName ||
+      user?.nomComplet ||
+      user?.name ||
+      [user?.prenom, user?.nom].filter(Boolean).join(' ') ||
+      user?.pseudo ||
+      user?.username ||
+      s.getPseudo?.() ||
+      user?.email ||
+      s.getEmail?.();
+
+    const resolvedName = queryAgent || storedAgent || sessionAgent;
+    if (resolvedName) {
+      this.agentName = String(resolvedName);
+    }
+
+    this.activeZoneCode =
+      this.route.snapshot.queryParamMap.get('zoneCode') ||
+      this.route.snapshot.paramMap.get('zoneCode') ||
+      localStorage.getItem('hexabyte_active_zone_code') ||
+      localStorage.getItem('hexabyte_active_zone_id');
+
+    const token = s.getToken?.() ?? undefined;
+    this.zoneSessionService.listActiveSessions(token).subscribe({
+      next: (sessions: any[]) => {
+        const match = this.activeZoneCode
+          ? sessions.find((item) => String(item.zoneCode ?? item.code ?? item.zoneId) === String(this.activeZoneCode))
+          : sessions.find((item) => !resolvedName || item.agentPseudo === resolvedName);
+
+        if (match) {
+          this.activeZoneCode = String(match.zoneCode ?? match.code ?? match.zoneId ?? this.activeZoneCode);
+          if (!queryAgent && !storedAgent && match.agentPseudo) {
+            this.agentName = match.agentPseudo;
+          }
+        }
+      },
+      error: (err) => console.warn('Could not load active zone sessions:', err)
+    });
+  }
+
+  private readStoredUser(): any {
+    try {
+      for (const key of ['user', 'currentUser', 'auth_user', 'hexabyte_user']) {
+        const raw = localStorage.getItem(key) || sessionStorage.getItem(key);
+        if (raw) {
+          return JSON.parse(raw);
+        }
+      }
+    } catch {
+      // Ignore storage parse errors
+    }
+    return null;
+  }
+
+  logoutAndReleaseZone(): void {
+    if (this.isLoggingOut) return;
+    this.isLoggingOut = true;
+
+    const s = this.session as any;
+    const token = s.getToken?.() ?? undefined;
+    const zoneCode =
+      this.activeZoneCode ||
+      this.route.snapshot.queryParamMap.get('zoneCode') ||
+      this.route.snapshot.paramMap.get('zoneCode') ||
+      localStorage.getItem('hexabyte_active_zone_code') ||
+      localStorage.getItem('hexabyte_active_zone_id') ||
+      '2';
+
+    console.log('logoutAndReleaseZone ->', { zoneCode, hasToken: Boolean(token) });
+
+    const finishLogout = () => {
+      localStorage.removeItem('hexabyte_active_zone_code');
+      localStorage.removeItem('hexabyte_active_zone_id');
+      localStorage.removeItem('hexabyte_active_agent_name');
+      s.clear?.();
+      this.router.navigate(['/admin/area']);
+    };
+
+    this.zoneSessionService
+      .updateZoneStatus(
+        zoneCode,
+        {
+          status: 'available',
+          agentPseudo: undefined,
+          token,
+          reason: 'agent_logout'
+        },
+        token
+      )
+      .pipe(finalize(() => (this.isLoggingOut = false)))
+      .subscribe({
+        next: (res) => {
+          console.log('PATCH status success:', res);
+          finishLogout();
+        },
+        error: (err) => {
+          console.error('PATCH status error:', err);
+          finishLogout();
+        }
+      });
+  }
+
+  loadReclamations(): void {
     this.isLoading = true;
     this.errorMessage = '';
-    
+
     this.reclamationService.getReclamations().subscribe({
       next: (data: any) => {
-        // Sécurité : si l'API renvoie un objet paginé de type Spring Data { content: [...] } 
-        // ou directement un tableau, on gère les deux cas :
         if (Array.isArray(data)) {
           this.reclamations = data;
         } else if (data && Array.isArray(data.content)) {
@@ -104,13 +220,12 @@ export class ZoneComponent implements OnInit{
         }
 
         this.isLoading = false;
-        console.log('Réclamations chargées :', this.reclamations);
       },
       error: (err) => {
         console.error('Erreur lors du chargement des réclamations :', err);
         this.errorMessage = 'Impossible de charger les réclamations.';
         this.isLoading = false;
-        this.reclamations = []; // On s'assure de garder un tableau vide en cas d'erreur
+        this.reclamations = [];
       }
     });
   }
@@ -143,23 +258,18 @@ export class ZoneComponent implements OnInit{
     this.currentTimeFormatted = `${String(hours).padStart(2, '0')}:${minutes}:${seconds} ${ampm}`;
   }
 
- 
-  // Fermer la modale
   closeReclamationDetails(): void {
     this.isReclamationModalOpen = false;
     this.selectedReclamationDetails = null;
   }
-  
-  // Méthode pour changer la priorité via PATCH
+
   changerPriorite(reclamationId: number, nouvellePriorite: string): void {
     this.reclamationService.updatePriorite(reclamationId, nouvellePriorite).subscribe({
       next: (response) => {
         console.log('Priorité mise à jour avec succès', response);
-        // Met à jour localement l'objet sélectionné pour un retour visuel immédiat
         if (this.selectedReclamationDetails && this.selectedReclamationDetails.reclamation) {
           this.selectedReclamationDetails.reclamation.priorite = nouvellePriorite;
         }
-        // Optionnel : recharger la liste complète pour synchroniser
         this.loadReclamations();
       },
       error: (err) => {
@@ -169,7 +279,6 @@ export class ZoneComponent implements OnInit{
     });
   }
 
-// Charger les messages et ouvrir la modale de détails
   openReclamationDetails(item: any): void {
     this.selectedReclamationDetails = item;
     this.isReclamationModalOpen = true;
@@ -182,7 +291,6 @@ export class ZoneComponent implements OnInit{
     }
   }
 
-  // Requête GET /api/support/reclamations/{id}/messages
   chargerMessages(reclamationId: number): void {
     this.reclamationService.getMessages(reclamationId).subscribe({
       next: (messages) => {
@@ -202,7 +310,7 @@ export class ZoneComponent implements OnInit{
       next: () => {
         alert('Réponse envoyée avec succès au client !');
         this.reponseClientTexte = '';
-        this.chargerMessages(reclamationId); // Actualiser la discussion
+        this.chargerMessages(reclamationId);
       },
       error: (err) => {
         console.error("Erreur lors de l'envoi de la réponse :", err);
@@ -210,22 +318,20 @@ export class ZoneComponent implements OnInit{
     });
   }
 
- // Requête GET /api/support/reclamations/{id}/carnet
-chargerCarnet(reclamationId: number): void {
-  this.chargementCarnet = true;
-  this.reclamationService.getCarnetReclamation(reclamationId).subscribe({
-    next: (entrees) => {
-      this.carnetEntrees = Array.isArray(entrees) ? entrees : [];
-      this.chargementCarnet = false;
-    },
-    error: (err) => {
-      console.error('Erreur lors du chargement du carnet :', err);
-      this.carnetEntrees = [];
-      this.chargementCarnet = false;
-    }
-  });
-}
-
+  chargerCarnet(reclamationId: number): void {
+    this.chargementCarnet = true;
+    this.reclamationService.getCarnetReclamation(reclamationId).subscribe({
+      next: (entrees) => {
+        this.carnetEntrees = Array.isArray(entrees) ? entrees : [];
+        this.chargementCarnet = false;
+      },
+      error: (err) => {
+        console.error('Erreur lors du chargement du carnet :', err);
+        this.carnetEntrees = [];
+        this.chargementCarnet = false;
+      }
+    });
+  }
 
   loadMessages(reclamationId: number): void {
     this.reclamationService.getMessages(reclamationId).subscribe({
@@ -239,25 +345,21 @@ chargerCarnet(reclamationId: number): void {
     });
   }
 
-  
+  sauvegarderCarnet(reclamationId: number | undefined): void {
+    const contenu = this.carnetNote?.trim();
+    if (!reclamationId || !contenu) return;
 
+    this.reclamationService.ajouterNoteCarnet(reclamationId, contenu).subscribe({
+      next: () => {
+        this.carnetNote = '';
+        this.chargerCarnet(reclamationId);
+      },
+      error: (err) => {
+        console.error('Erreur lors de l’enregistrement dans le carnet :', err);
+      }
+    });
+  }
 
-sauvegarderCarnet(reclamationId: number | undefined): void {
-  const contenu = this.carnetNote?.trim();
-  if (!reclamationId || !contenu) return;
-
-  this.reclamationService.ajouterNoteCarnet(reclamationId, contenu).subscribe({
-    next: () => {
-      this.carnetNote = '';
-      this.chargerCarnet(reclamationId);
-    },
-    error: (err) => {
-      console.error('Erreur lors de l’enregistrement dans le carnet :', err);
-    }
-  });
-}
-
-// Envoyer une réponse au client
   envoyerReponse(reclamationId: number): void {
     if (!this.reponseMessage.trim()) return;
 
@@ -265,7 +367,7 @@ sauvegarderCarnet(reclamationId: number | undefined): void {
       next: () => {
         alert('Réponse envoyée avec succès au client !');
         this.reponseMessage = '';
-        this.loadMessages(reclamationId); // Recharger la conversation
+        this.loadMessages(reclamationId);
       },
       error: (err) => {
         console.error("Erreur lors de l'envoi de la réponse :", err);
@@ -273,14 +375,11 @@ sauvegarderCarnet(reclamationId: number | undefined): void {
     });
   }
 
-  
- // Remplace ou complète ton tableau statique de notifications par ce getter dynamique
   get supportNotifications(): any[] {
     if (!Array.isArray(this.reclamations)) return [];
 
-    // On filtre uniquement les réclamations dont le statut est ESCALADEE_SUPPORT et non résolues
     return this.reclamations
-      .filter(item => item.reclamation?.statut === 'ESCALADEE_SUPPORT')
+      .filter((item) => item.reclamation?.statut === 'ESCALADEE_SUPPORT')
       .map((item, index) => ({
         id: item.reclamation.id || index,
         message: `Réclamation ${item.reclamation.reference} escaladée (${item.client?.nom || 'Client'})`,
@@ -289,54 +388,49 @@ sauvegarderCarnet(reclamationId: number | undefined): void {
       }));
   }
 
-  // Met à jour le compteur des non lues basées sur ce filtre
   get unreadNotificationsCount(): number {
-    return this.supportNotifications.filter(n => n.unread).length;
+    return this.supportNotifications.filter((n) => n.unread).length;
   }
 
   markAllAsRead(): void {
-    this.notifications.forEach(n => n.unread = false);
+    this.notifications.forEach((n) => (n.unread = false));
   }
 
   get filteredItems(): SupportReclamationResponse[] {
-      if (!Array.isArray(this.reclamations)) {
-        return [];
-      }
-
-      return this.reclamations.filter((item: SupportReclamationResponse) => {
-        const search = this.searchTerm ? this.searchTerm.toLowerCase() : '';
-
-        // Récupération sécurisée depuis item.client et item.reclamation
-        const nom = item.client?.nom || '';
-        const prenom = item.client?.prenom || '';
-        const numClient = item.client?.numeroClient || '';
-        
-        const categorieCode = item.reclamation?.categorieCode || '';
-        const reference = item.reclamation?.reference || '';
-        const sousCat = item.reclamation?.sousCategorieLibelle || '';
-        const description = item.reclamation?.description || '';
-
-        // Test de recherche textuelle sur l'ensemble des champs pertinents
-        const matchesSearch = 
-          nom.toLowerCase().includes(search) ||
-          prenom.toLowerCase().includes(search) ||
-          numClient.toLowerCase().includes(search) ||
-          categorieCode.toLowerCase().includes(search) ||
-          reference.toLowerCase().includes(search) ||
-          sousCat.toLowerCase().includes(search) ||
-          description.toLowerCase().includes(search);
-
-        // Test du filtre par statut
-        const matchesStatus = 
-          this.selectedStatusFilter === 'TOUS' || 
-          !this.selectedStatusFilter ||
-          item.reclamation?.statut === this.selectedStatusFilter;
-
-        return matchesSearch && matchesStatus;
-      });
+    if (!Array.isArray(this.reclamations)) {
+      return [];
     }
 
-    // zone.component.ts
+    return this.reclamations.filter((item: SupportReclamationResponse) => {
+      const search = this.searchTerm ? this.searchTerm.toLowerCase() : '';
+
+      const nom = item.client?.nom || '';
+      const prenom = item.client?.prenom || '';
+      const numClient = item.client?.numeroClient || '';
+
+      const categorieCode = item.reclamation?.categorieCode || '';
+      const reference = item.reclamation?.reference || '';
+      const sousCat = item.reclamation?.sousCategorieLibelle || '';
+      const description = item.reclamation?.description || '';
+
+      const matchesSearch =
+        nom.toLowerCase().includes(search) ||
+        prenom.toLowerCase().includes(search) ||
+        numClient.toLowerCase().includes(search) ||
+        categorieCode.toLowerCase().includes(search) ||
+        reference.toLowerCase().includes(search) ||
+        sousCat.toLowerCase().includes(search) ||
+        description.toLowerCase().includes(search);
+
+      const matchesStatus =
+        this.selectedStatusFilter === 'TOUS' ||
+        !this.selectedStatusFilter ||
+        item.reclamation?.statut === this.selectedStatusFilter;
+
+      return matchesSearch && matchesStatus;
+    });
+  }
+
   chargerRendezVous(): void {
     this.reclamationService.getRendezVous(0, 20).subscribe({
       next: (pageData) => {
@@ -361,10 +455,6 @@ sauvegarderCarnet(reclamationId: number | undefined): void {
       next: () => {
         this.rendezVousRealise = true;
         const rdv = this.rendezVousList.find((r) => r.id === this.selectedRendezVousId);
-        const clientId = this.selectedReclamationDetails?.client?.clientId;
-        const rdvDuClient = clientId
-          ? this.rendezVousList.filter((rdv) => rdv.clientId === clientId)
-          : this.rendezVousList;
 
         if (rdv) {
           rdv.statut = 'REALISE';
@@ -376,25 +466,22 @@ sauvegarderCarnet(reclamationId: number | undefined): void {
         alert('Impossible de confirmer la réalisation du rendez-vous.');
       }
     });
-  }    
+  }
 
+  confirmerCloture(reclamationId: number | undefined): void {
+    const motif = this.motifCloture?.trim();
+    if (!reclamationId || !motif) return;
 
-confirmerCloture(reclamationId: number | undefined): void {
-  const motif = this.motifCloture?.trim();
-  if (!reclamationId || !motif) return;
-
-  this.reclamationService.cloturerReclamation(reclamationId, motif).subscribe({
-    next: (updated) => {
-      this.motifCloture = '';
-      if (this.selectedReclamationDetails?.reclamation) {
-        this.selectedReclamationDetails.reclamation.statut = updated?.statut ?? 'CLOTUREE';
+    this.reclamationService.cloturerReclamation(reclamationId, motif).subscribe({
+      next: (updated) => {
+        this.motifCloture = '';
+        if (this.selectedReclamationDetails?.reclamation) {
+          this.selectedReclamationDetails.reclamation.statut = updated?.statut ?? 'CLOTUREE';
+        }
+      },
+      error: (err) => {
+        console.error('Erreur lors de la clôture de la réclamation :', err);
       }
-      // Optionnel : mettre à jour la liste principale des réclamations
-    },
-    error: (err) => {
-      console.error('Erreur lors de la clôture de la réclamation :', err);
-    }
-  });
-}
-
+    });
+  }
 }

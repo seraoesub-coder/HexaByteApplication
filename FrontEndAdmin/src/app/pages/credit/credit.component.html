@@ -1,0 +1,251 @@
+<div class="min-h-screen bg-slate-950/45 backdrop-blur-md text-white p-4 sm:p-6">
+
+  <!-- Accès verrouillé -->
+  <div
+    *ngIf="!isAccessAllowed; else creditsWorkspace"
+    class="max-w-xl mx-auto mt-12 p-6 rounded-2xl bg-gray-900/75 backdrop-blur-md border border-red-500/30 shadow-2xl space-y-3"
+  >
+    <div class="text-xs font-semibold uppercase tracking-wider text-red-400">Accès non accordé</div>
+    <h2 class="text-lg font-bold text-white">Consultation clients verrouillée</h2>
+    <p class="text-xs text-gray-300 leading-relaxed">
+      Validez d’abord l’authentification et le numéro série pour consulter les dossiers clients.
+    </p>
+  </div>
+
+  <!-- Espace Clients -->
+  <ng-template #creditsWorkspace>
+    <div class="max-w-7xl mx-auto space-y-5">
+
+      <!-- En-tête + Gouvernorat + Recherche -->
+      <div class="p-5 rounded-2xl bg-gray-900/55 backdrop-blur-md border border-white/10 shadow-xl flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <h1 class="text-xl font-bold text-blue-300">Répertoire Clients</h1>
+          <p class="text-xs text-gray-300/80 mt-0.5">
+            Filtrage par mois d’inscription, gouvernorat et consultation complète du profil abonné.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <select
+            [(ngModel)]="selectedGouvernorat"
+            aria-label="Filtrer par gouvernorat"
+            class="bg-gray-950/75 border border-white/15 focus:border-blue-400 rounded-xl px-3.5 py-2 text-xs font-semibold text-emerald-300 focus:outline-none cursor-pointer"
+          >
+            <option value="TOUS">Tous les gouvernorats</option>
+            <option *ngFor="let gov of gouvernorats" [value]="gov">{{ gov }}</option>
+          </select>
+
+          <input
+            type="text"
+            [(ngModel)]="searchQuery"
+            placeholder="N° client, nom, téléphone, email..."
+            class="bg-gray-950/75 border border-white/15 focus:border-blue-400 rounded-xl px-3.5 py-2 text-xs text-white placeholder-gray-400 focus:outline-none w-60"
+          />
+
+          <button
+            type="button"
+            (click)="loadClients()"
+            [disabled]="isLoading"
+            class="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600/85 hover:bg-blue-500 text-white border border-blue-400/30 transition cursor-pointer disabled:opacity-50"
+          >
+            {{ isLoading ? 'Chargement...' : 'Actualiser' }}
+          </button>
+        </div>
+      </div>
+
+      <!-- Barre de mois au-dessus de la liste -->
+      <div class="p-4 rounded-2xl bg-gray-900/50 backdrop-blur-md border border-white/10 shadow-lg flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-3">
+          <label for="creditsMonthFilter" class="text-xs font-semibold text-blue-300">
+            Mois de création :
+          </label>
+          <input
+            id="creditsMonthFilter"
+            type="month"
+            [(ngModel)]="selectedMonth"
+            class="bg-gray-950/80 border border-white/15 focus:border-blue-400 rounded-xl px-3.5 py-2 text-xs font-mono text-emerald-300 focus:outline-none cursor-pointer"
+          />
+          <button
+            *ngIf="selectedMonth || selectedGouvernorat !== 'TOUS' || searchQuery"
+            type="button"
+            (click)="clearFilters()"
+            class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 text-gray-200 transition cursor-pointer"
+          >
+            Réinitialiser filtres
+          </button>
+        </div>
+
+        <div class="text-xs font-mono text-gray-300">
+          Résultats : <span class="font-bold text-emerald-300">{{ filteredClients.length }}</span> / {{ clients.length }}
+        </div>
+      </div>
+
+      <!-- Erreur -->
+      <div
+        *ngIf="errorMessage"
+        class="p-4 rounded-xl bg-red-500/15 backdrop-blur-md border border-red-400/30 text-xs font-semibold text-red-300"
+      >
+        {{ errorMessage }}
+      </div>
+
+      <!-- Tableau transparent des clients -->
+      <div class="rounded-2xl bg-gray-900/50 backdrop-blur-md border border-white/10 shadow-2xl overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-gray-950/60 border-b border-white/10 text-[11px] uppercase tracking-wider text-gray-300">
+                <th class="py-3.5 px-4">N° Client</th>
+                <th class="py-3.5 px-4">Client</th>
+                <th class="py-3.5 px-4">Téléphone</th>
+                <th class="py-3.5 px-4">Email</th>
+                <th class="py-3.5 px-4">Gouvernorat</th>
+                <th class="py-3.5 px-4">Création</th>
+                <th class="py-3.5 px-4 text-right">Détails</th>
+              </tr>
+            </thead>
+
+            <tbody class="divide-y divide-white/10 text-xs">
+              <tr *ngIf="isLoading">
+                <td colspan="7" class="py-8 px-4 text-center text-gray-300">
+                  Chargement des clients...
+                </td>
+              </tr>
+
+              <tr *ngIf="!isLoading && filteredClients.length === 0">
+                <td colspan="7" class="py-8 px-4 text-center text-gray-400">
+                  Aucun client trouvé pour ce filtre.
+                </td>
+              </tr>
+
+              <tr *ngFor="let c of filteredClients" class="hover:bg-white/5 transition">
+                <td class="py-3.5 px-4 font-mono font-bold text-blue-300 whitespace-nowrap">
+                  {{ c.numeroClient }}
+                </td>
+                <td class="py-3.5 px-4 font-semibold text-white whitespace-nowrap">
+                  {{ c.prenom }} {{ c.nom }}
+                </td>
+                <td class="py-3.5 px-4 font-mono text-gray-200 whitespace-nowrap">
+                  {{ c.telephone || '—' }}
+                </td>
+                <td class="py-3.5 px-4 text-gray-200 whitespace-nowrap">
+                  {{ c.email || '—' }}
+                </td>
+                <td class="py-3.5 px-4 whitespace-nowrap">
+                  <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 border border-emerald-400/30 text-emerald-300">
+                    {{ c.gouvernorat || '—' }}
+                  </span>
+                </td>
+                <td class="py-3.5 px-4 font-mono text-gray-300 whitespace-nowrap">
+                  {{ c.dateCreation | date:'yyyy-MM-dd HH:mm' }}
+                </td>
+                <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                  <button
+                    type="button"
+                    (click)="openClientModal(c)"
+                    class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600/80 hover:bg-emerald-500 text-white border border-emerald-400/30 transition cursor-pointer"
+                  >
+                    Dérouler client
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </ng-template>
+
+  <!-- Modale déroulante : toutes les données du client -->
+  <div
+    *ngIf="selectedClientModal && isAccessAllowed"
+    (click)="closeClientModal()"
+    class="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+  >
+    <div
+      (click)="$event.stopPropagation()"
+      class="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-gray-900/90 backdrop-blur-xl border border-white/15 shadow-2xl p-6 space-y-5 my-auto"
+    >
+      <div class="flex items-start justify-between gap-4 border-b border-white/10 pb-4">
+        <div>
+          <div class="text-[11px] uppercase tracking-wider text-emerald-300 font-semibold">
+            Fiche Abonné Complète
+          </div>
+          <h2 class="text-lg font-bold text-white mt-0.5">
+            {{ selectedClientModal.prenom }} {{ selectedClientModal.nom }}
+            <span class="text-sm font-mono text-blue-300 ml-2">({{ selectedClientModal.numeroClient }})</span>
+          </h2>
+        </div>
+
+        <button
+          type="button"
+          (click)="closeClientModal()"
+          aria-label="Fermer la modale"
+          class="px-3 py-1 rounded-lg text-xs font-semibold bg-white/10 hover:bg-white/20 text-gray-200 cursor-pointer"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        <div class="p-3 rounded-xl bg-gray-950/65 border border-white/10">
+          <div class="text-gray-400">Client ID</div>
+          <div class="font-mono font-semibold text-gray-200 mt-0.5">{{ selectedClientModal.clientId }}</div>
+        </div>
+
+        <div class="p-3 rounded-xl bg-gray-950/65 border border-white/10">
+          <div class="text-gray-400">Numéro client</div>
+          <div class="font-mono font-semibold text-blue-300 mt-0.5">{{ selectedClientModal.numeroClient }}</div>
+        </div>
+
+        <div class="p-3 rounded-xl bg-gray-950/65 border border-white/10">
+          <div class="text-gray-400">Nom</div>
+          <div class="font-semibold text-white mt-0.5">{{ selectedClientModal.nom }}</div>
+        </div>
+
+        <div class="p-3 rounded-xl bg-gray-950/65 border border-white/10">
+          <div class="text-gray-400">Prénom</div>
+          <div class="font-semibold text-white mt-0.5">{{ selectedClientModal.prenom }}</div>
+        </div>
+
+        <div class="p-3 rounded-xl bg-gray-950/65 border border-white/10">
+          <div class="text-gray-400">Téléphone</div>
+          <div class="font-mono font-semibold text-emerald-300 mt-0.5">{{ selectedClientModal.telephone || '—' }}</div>
+        </div>
+
+        <div class="p-3 rounded-xl bg-gray-950/65 border border-white/10">
+          <div class="text-gray-400">Email</div>
+          <div class="font-semibold text-gray-200 mt-0.5 break-all">{{ selectedClientModal.email || '—' }}</div>
+        </div>
+
+        <div class="p-3 rounded-xl bg-gray-950/65 border border-white/10">
+          <div class="text-gray-400">Gouvernorat</div>
+          <div class="font-semibold text-emerald-300 mt-0.5">{{ selectedClientModal.gouvernorat || '—' }}</div>
+        </div>
+
+        <div class="p-3 rounded-xl bg-gray-950/65 border border-white/10">
+          <div class="text-gray-400">Date de création</div>
+          <div class="font-mono font-semibold text-gray-200 mt-0.5">
+            {{ selectedClientModal.dateCreation | date:'dd/MM/yyyy HH:mm:ss' }}
+          </div>
+        </div>
+
+        <div class="sm:col-span-2 p-3.5 rounded-xl bg-blue-950/30 border border-blue-400/20 space-y-1">
+          <div class="text-[11px] font-semibold text-blue-300">Adresse d’installation</div>
+          <p class="text-gray-200 leading-relaxed">{{ selectedClientModal.adresseInstallation || '—' }}</p>
+        </div>
+      </div>
+
+      <div class="flex justify-end pt-2 border-t border-white/10">
+        <button
+          type="button"
+          (click)="closeClientModal()"
+          class="px-5 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white cursor-pointer"
+        >
+          Fermer
+        </button>
+      </div>
+    </div>
+  </div>
+
+</div>

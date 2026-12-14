@@ -27,8 +27,8 @@
         </div>
       </div>
 
-      <!-- Bloc Droite : Horloge 12h & Notifications -->
-      <div class="flex items-center gap-4 w-full lg:w-auto justify-between lg:justify-end">
+      <!-- Bloc Droite : Horloge 12h, Notifications & Déconnexion -->
+      <div class="flex flex-wrap items-center gap-3 w-full lg:w-auto justify-between lg:justify-end">
         
         <!-- Horloge Numérique 12h -->
         <div class="bg-gray-800/80 border border-gray-700/60 px-4 py-2.5 rounded-xl shadow-inner flex items-center gap-2.5">
@@ -44,6 +44,7 @@
         <!-- Menu Notifications -->
         <div class="relative inline-block text-left">
           <button 
+            type="button"
             (click)="showNotifications = !showNotifications"
             class="p-3 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 rounded-xl transition relative cursor-pointer focus:outline-none"
           >
@@ -61,7 +62,7 @@
               <h3 class="text-sm font-bold text-white flex items-center gap-2">
                 🔔 Escalades Support <span class="text-xs text-blue-400 font-normal">({{ unreadNotificationsCount }})</span>
               </h3>
-              <button (click)="markAllAsRead()" class="text-xs text-gray-400 hover:text-blue-400 transition cursor-pointer">Tout marquer comme lu</button>
+              <button type="button" (click)="markAllAsRead()" class="text-xs text-gray-400 hover:text-blue-400 transition cursor-pointer">Tout marquer comme lu</button>
             </div>
             <div class="max-h-80 overflow-y-auto divide-y divide-gray-800/50">
               <div *ngFor="let notif of supportNotifications" [ngClass]="notif.unread ? 'bg-blue-950/30' : 'bg-transparent'" class="p-3.5 hover:bg-gray-800/60 transition flex items-start gap-3">
@@ -77,6 +78,16 @@
             </div>
           </div>
         </div>
+
+        <!-- Bouton Déconnexion & Libération Zone (PATCH status: available) -->
+        <button
+          type="button"
+          (click)="logoutAndReleaseZone()"
+          [disabled]="isLoggingOut"
+          class="px-3.5 py-2.5 rounded-xl bg-red-600/20 hover:bg-red-600 border border-red-500/50 text-red-200 hover:text-white text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+        >
+          {{ isLoggingOut ? 'Libération...' : 'Déconnexion & Libérer zone' }}
+        </button>
 
       </div>
 
@@ -234,7 +245,7 @@
             <p class="text-xs text-blue-400 font-mono">{{ selectedReclamationDetails.reclamation?.reference }}</p>
           </div>
         </div>
-        <button (click)="closeReclamationDetails()" class="text-gray-400 hover:text-white text-xl cursor-pointer p-1">&times;</button>
+        <button type="button" (click)="closeReclamationDetails()" class="text-gray-400 hover:text-white text-xl cursor-pointer p-1">&times;</button>
       </div>
 
       <!-- Corps de la modale -->
@@ -319,7 +330,7 @@
           </div>
         </div>
 
-<!-- SECTION RENDEZ-VOUS : SÉLECTION & CONFIRMATION DE RÉALISATION -->
+        <!-- SECTION RENDEZ-VOUS : SÉLECTION & CONFIRMATION DE RÉALISATION -->
         <div class="bg-gray-800/40 p-4 rounded-xl border border-gray-800 space-y-3">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
@@ -385,48 +396,52 @@
         </div>
 
         <div *ngIf="carnetEntrees.length" class="space-y-1.5 max-h-36 overflow-y-auto text-xs">
-    <div *ngFor="let entree of carnetEntrees" class="bg-gray-900/70 border border-gray-800 rounded-lg px-3 py-1.5">
-      <span class="font-semibold" [class.text-blue-400]="!entree.automatique" [class.text-amber-400]="entree.automatique">
-        {{ entree.automatique ? '[Auto]' : '[Support]' }}
-      </span>
-      <span class="text-gray-200 ml-1.5 italic">{{ entree.contenu }}</span>
-    </div>
-  </div>
-
-  <!-- Clôture du dossier -->
-    <div class="bg-red-950/20 border border-red-500/30 p-3.5 rounded-xl space-y-2.5">
-      <div class="flex items-center justify-between">
-        <div>
-          <h4 class="font-bold text-red-400">Clôture du dossier</h4>
-          <p class="text-[10px] text-gray-400">Saisir le motif avant de clôturer la réclamation.</p>
+          <div *ngFor="let entree of carnetEntrees" class="bg-gray-900/70 border border-gray-800 rounded-lg px-3 py-1.5">
+            <span class="font-semibold" [class.text-blue-400]="!entree.automatique" [class.text-amber-400]="entree.automatique">
+              {{ entree.automatique ? '[Auto]' : '[Support]' }}
+            </span>
+            <span class="text-gray-200 ml-1.5 italic">{{ entree.contenu }}</span>
+          </div>
         </div>
-        <span *ngIf="selectedReclamationDetails.reclamation?.statut === 'CLOTUREE'" class="text-xs font-bold text-green-400 bg-green-950/40 border border-green-500/30 px-2.5 py-1 rounded-lg">
-          ✓ Clôturée
-        </span>
+
+        <!-- Clôture du dossier -->
+        <div class="bg-red-950/20 border border-red-500/30 p-3.5 rounded-xl space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div>
+              <h4 class="font-bold text-red-400">Clôture du dossier</h4>
+              <p class="text-[10px] text-gray-400">Saisir le motif avant de clôturer la réclamation.</p>
+            </div>
+            <span *ngIf="selectedReclamationDetails.reclamation?.statut === 'CLOTUREE'" class="text-xs font-bold text-green-400 bg-green-950/40 border border-green-500/30 px-2.5 py-1 rounded-lg">
+              ✓ Clôturée
+            </span>
+          </div>
+
+          <div *ngIf="selectedReclamationDetails.reclamation?.statut !== 'CLOTUREE'" class="flex flex-col sm:flex-row gap-2 pt-1">
+            <textarea
+              [(ngModel)]="motifCloture"
+              rows="2"
+              placeholder="Motif de clôture (ex. : Problème résolu après intervention)..."
+              class="flex-1 bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-xs text-white placeholder-gray-400 focus:outline-none focus:border-red-500"
+            ></textarea>
+            <button 
+              type="button"
+              [disabled]="!motifCloture.trim()"
+              (click)="confirmerCloture(selectedReclamationDetails.reclamation?.id)"
+              class="px-3.5 py-2 bg-red-600 hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl font-semibold text-xs cursor-pointer transition shrink-0 self-end sm:self-stretch"
+            >
+              🔒 Clôturer
+            </button>
+          </div>
+        </div>
+
+        <!-- Bouton de fermeture global -->
+        <div class="flex justify-end pt-3 border-t border-gray-800">
+          <button type="button" (click)="closeReclamationDetails()" class="px-4 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs font-semibold cursor-pointer">
+            Fermer
+          </button>
+        </div>
       </div>
 
-      <div *ngIf="selectedReclamationDetails.reclamation?.statut !== 'CLOTUREE'" class="flex flex-col sm:flex-row gap-2 pt-1">
-        <textarea
-          [(ngModel)]="motifCloture"
-          rows="2"
-          placeholder="Motif de clôture (ex. : Problème résolu après intervention)..."
-          class="flex-1 bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-xs text-white placeholder-gray-400 focus:outline-none focus:border-red-500"
-        ></textarea>
-        <button 
-          type="button"
-          [disabled]="!motifCloture.trim()"
-          (click)="confirmerCloture(selectedReclamationDetails.reclamation?.id)"
-          class="px-3.5 py-2 bg-red-600 hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl font-semibold text-xs cursor-pointer transition shrink-0 self-end sm:self-stretch"
-        >
-          🔒 Clôturer
-        </button>
-      </div>
-    </div>
-    <!-- Bouton de fermeture global -->
-    <div class="flex justify-end pt-3 border-t border-gray-800">
-      <button type="button" (click)="closeReclamationDetails()" class="px-4 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs font-semibold cursor-pointer">
-        Fermer
-      </button>
     </div>
   </div>
 

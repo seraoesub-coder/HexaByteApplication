@@ -43,6 +43,7 @@ export class SessionService {
   }
 
   getToken(): string | null {
+    console.log('SessionService.getToken: token =', this.token);
     return this.token;
   }
 

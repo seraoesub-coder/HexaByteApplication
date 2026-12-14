@@ -64,6 +64,9 @@
             },
             "development": {
               "browserTarget": "my-app:build:development"
+            },
+            "options": {
+              "proxyConfig": "proxy.conf.json"
             }
           },
           "defaultConfiguration": "development"

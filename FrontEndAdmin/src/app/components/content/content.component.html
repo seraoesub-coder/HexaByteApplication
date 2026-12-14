@@ -1,0 +1,120 @@
+
+
+<div class="min-h-screen bg-transparent text-white flex items-center justify-center p-4">
+  <div class="w-full max-w-4xl grid grid-cols-1 md:grid-cols-12 bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden shadow-2xl">
+
+    <div class="md:col-span-5 bg-gray-950/70 p-6 flex flex-col items-center justify-between border-b md:border-b-0 md:border-r border-gray-800">
+      <span class="text-xs font-semibold px-3 py-1 rounded-full bg-blue-500/15 text-blue-300 border border-blue-500/30">
+        {{ isSerialConnected ? 'Série connectée' : 'Série déconnectée' }}
+      </span>
+
+      <div class="my-6 text-center">
+        <img
+          [src]="adminImageUrl"
+          alt="Admin"
+          class="w-32 h-32 mx-auto rounded-2xl object-cover border-2 border-blue-400"
+        />
+        <p class="mt-4 text-xs text-gray-400">Badge cible</p>
+        <p class="font-mono text-lg font-bold text-blue-300">{{ EXPECTED_SERIAL }}</p>
+      </div>
+
+      <button
+        type="button"
+        (click)="isSerialConnected ? disconnectSerial() : connectSerial()"
+        [disabled]="!isSerialSupported"
+        class="w-full py-2.5 px-4 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-500 disabled:opacity-50 cursor-pointer"
+      >
+        {{ isSerialConnected ? 'Déconnecter série' : 'Connecter série' }}
+      </button>
+    </div>
+
+    <div class="md:col-span-7 p-6 space-y-4">
+      <div class="flex items-start justify-between gap-4">
+        <h1 class="text-xl font-bold text-blue-400">Accès Administrateur.</h1>
+
+        <!-- Horloge de fin de session -->
+        <div class="px-3.5 py-2 rounded-xl bg-gray-950 border border-gray-800 text-right shrink-0">
+          <div class="text-[10px] uppercase tracking-wider text-gray-400">Fin de session</div>
+          <div class="font-mono text-base font-extrabold text-emerald-300">{{ sessionEndClock }}</div>
+          <div *ngIf="isAccessGranted" class="font-mono text-[11px] text-blue-300">{{ remainingCountdown }}</div>
+        </div>
+      </div>
+
+      <!-- Champs masqués dès que l'accès est validé -->
+   <!-- Champs masqués dès que l'accès est validé -->
+      <form *ngIf="!isAccessGranted; else adminAreaTextView" (ngSubmit)="validateGate()" class="space-y-4">
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="text-xs font-semibold text-gray-300">Numéro série</label>
+            <button type="button" (click)="clearSerial()" class="text-xs text-gray-400 hover:text-white cursor-pointer">
+              Effacer
+            </button>
+          </div>
+
+          <input
+            type="number"
+            name="serialNumber"
+            [ngModel]="serialNumber"
+            (ngModelChange)="onSerialInput($event)"
+            placeholder="0"
+            class="w-full bg-gray-950 border border-gray-800 rounded-2xl px-4 py-3 text-3xl font-mono font-extrabold text-center tracking-widest text-emerald-300 focus:outline-none focus:border-emerald-500"
+          />
+
+          <!-- Chaque chiffre est exposé puis masqué un par un -->
+          <div
+            *ngIf="digitSlots.length > 0"
+            class="mt-2.5 flex items-center justify-center gap-1.5 font-mono text-lg font-bold"
+          >
+            <span
+              *ngFor="let slot of digitSlots"
+              class="w-8 h-9 rounded-lg border flex items-center justify-center transition"
+              [ngClass]="slot.exposed
+                ? 'bg-emerald-500/15 border-emerald-400/50 text-emerald-300'
+                : 'bg-gray-950 border-gray-800 text-gray-500'"
+            >
+              {{ slot.exposed ? slot.digit : '•' }}
+            </span>
+          </div>
+        </div>
+
+        <p *ngIf="errorMessage" class="text-xs font-semibold text-red-400">{{ errorMessage }}</p>
+
+        <button
+          type="submit"
+          [disabled]="isSubmitting"
+          class="w-full py-2.5 px-5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white cursor-pointer"
+        >
+          {{ isSubmitting ? 'Validation...' : "Valider et ouvrir l'espace" }}
+        </button>
+      </form>
+
+      <!-- Espace administrateur affiché une fois validé (email, mot de passe et série masqués) -->
+      <ng-template #adminAreaTextView>
+        <div class="p-5 rounded-2xl bg-gray-950/80 border border-gray-800 space-y-3">
+          <div class="text-xs font-semibold uppercase tracking-wider text-emerald-400">
+            Espace Administrateur Actif
+          </div>
+          <h2 class="text-lg font-bold text-white">
+            Bienvenue dans l’espace administrateur Hexabyte.
+          </h2>
+          <p class="text-sm text-gray-300 leading-relaxed">
+            L’accès au poste de contrôle est ouvert! Vous pouvez naviguer dans les sections de gestion depuis la barre de navigation pendant toute la durée de la session.
+          </p>
+          <p class="text-xs text-gray-400">
+            Fin de session prévue à <span class="font-mono font-bold text-emerald-300">{{ sessionEndClock }}</span>.
+          </p>
+          <div class="pt-2">
+            <button
+              type="button"
+              (click)="lockAccess()"
+              class="px-4 py-2 rounded-xl text-xs font-semibold bg-gray-800 hover:bg-gray-700 text-gray-200 cursor-pointer"
+            >
+              Verrouiller l'accès
+            </button>
+          </div>
+        </div>
+      </ng-template>
+    </div>
+
+  </div>
+</div>

@@ -98,7 +98,7 @@ import { RendezVousListComponent } from './rendez-vous/rendez-vous-list/rendez-v
     RegisterComponent,
     LoginComponent,
     ClientEspaceComponent,
-    RendezVousListComponent,
+    //RendezVousListComponent,
 
 
 

@@ -11,7 +11,11 @@ import { Reclamation } from '../../../reclamation/reclamation.model';
 import { ReclamationService } from '../../../reclamation/reclamation.service';
 import { SessionService } from '../../../core/services/session.service';
 import { toApiError } from '../../../core/utils/api-error.util';
- 
+
+import { RendezVousService } from '../../../rendez-vous/rendez-vous.service';
+
+import { CreateRendezVousRequest, RendezVous} from '../../../rendez-vous/rendez-vous.model';
+
 type Statut = Reclamation['statut'];
  
 @Component({
@@ -46,6 +50,34 @@ export class ClientEspaceComponent {
   page = 0;
   readonly pageSize = 5;
  
+
+  rendezVousList: any[] = [];
+  totalRendezVous = 0;
+  loadingRendezVous = true;
+  rendezVousError: string | null = null;
+
+  rdvFiltres: any[] = [];
+  rdvPageCourante: any[] = [];
+  rdvSearch = '';
+  rdvStatutFiltre = '';
+  showNewRdvForm = false;
+  creatingRdv = false;
+  createRdvError: string | null = null;
+  newRdv: CreateRendezVousRequest = {
+    reclamationId: undefined,
+    motif: '',
+  };
+  rdvActionLoadingId: number | null = null;
+  rdvActionMessage: string | null = null;
+  rdvActionError: string | null = null;
+
+  readonly rdvStatuts: { value: '' | RendezVous['statut']; label: string }[] = [
+    { value: '', label: 'All statuses' },
+    { value: 'PROPOSE', label: 'Proposed' },
+    { value: 'CONFIRME', label: 'Confirmed' },
+    { value: 'REALISE', label: 'Completed' },
+    { value: 'ANNULE', label: 'Cancelled' },
+  ];
   readonly statuts: { value: '' | Statut; label: string }[] = [
     { value: '', label: 'All statuses' },
     { value: 'OUVERTE', label: 'Open' },
@@ -64,6 +96,7 @@ export class ClientEspaceComponent {
   constructor(
     private clientService: ClientService,
     private reclamationService: ReclamationService,
+    private rendezVousService: RendezVousService,
     private authService: AuthService,
     public session: SessionService,
     private router: Router,
@@ -77,6 +110,7 @@ export class ClientEspaceComponent {
     }
     this.chargerProfil();
     this.chargerReclamations();
+    this.chargerRendezVous();
   }
  
   // ----------------------------- Profil : lecture et modification -----------------------------
@@ -194,6 +228,125 @@ export class ClientEspaceComponent {
     });
   }
  
+
+  /** Le client charge ses 100 plus récents rendez-vous ; la recherche et le filtre se font ici. */
+  private chargerRendezVous(): void {
+    this.loadingRendezVous = true;
+    this.rendezVousError = null;
+
+    this.rendezVousService.lister(0, 100).subscribe({
+      next: (page: any) => {
+        this.rendezVousList = Array.isArray(page) ? page : (page?.content ?? []);
+        this.totalRendezVous = page?.totalElements ?? this.rendezVousList.length;
+        this.loadingRendezVous = false;
+        this.onRdvFiltreChange();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.loadingRendezVous = false;
+        this.rendezVousError = toApiError(err).message;
+      },
+    });
+  }
+
+  onRdvFiltreChange(): void {
+    const q = (this.rdvSearch || '').toLowerCase().trim();
+    this.rdvFiltres = (this.rendezVousList || []).filter((rdv) => {
+      const matchStatut = !this.rdvStatutFiltre || rdv.statut === this.rdvStatutFiltre;
+      const matchText =
+        !q ||
+        (rdv.reference || '').toLowerCase().includes(q) ||
+        (rdv.adresse || '').toLowerCase().includes(q) ||
+        (rdv.motif || '').toLowerCase().includes(q) ||
+        (rdv.reclamationReference || '').toLowerCase().includes(q);
+      return matchStatut && matchText;
+    });
+    this.rdvPageCourante = this.rdvFiltres;
+  }
+
+  rdvStatutLibelle(statut: RendezVous['statut']): string {
+    const map: Record<RendezVous['statut'], string> = {
+      PROPOSE: 'Proposed',
+      CONFIRME: 'Confirmed',
+      REALISE: 'Completed',
+      ANNULE: 'Cancelled',
+    };
+    return map[statut] || statut;
+  }
+
+  rdvStatutClasse(statut: RendezVous['statut']): string {
+    const map: Record<RendezVous['statut'], string> = {
+      PROPOSE: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
+      CONFIRME: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300',
+      REALISE: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300',
+      ANNULE: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
+    };
+    return map[statut] || 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-300';
+  }
+
+  toggleNewRdvForm(): void {
+    this.showNewRdvForm = !this.showNewRdvForm;
+    this.createRdvError = null;
+  }
+
+
+  prendreRendezVous(): void {
+    this.creatingRdv = true;
+    this.createRdvError = null;
+
+    const payload: CreateRendezVousRequest = {
+      ...(this.newRdv.reclamationId ? { reclamationId: Number(this.newRdv.reclamationId) } : {}),
+      ...(this.newRdv.motif?.trim() ? { motif: this.newRdv.motif.trim() } : {}),
+    };
+
+    this.rendezVousService.demander (payload).subscribe({
+      next: () => {
+        this.creatingRdv = false;
+        this.showNewRdvForm = false;
+        this.newRdv = { reclamationId: undefined, motif: '' };
+        this.chargerRendezVous();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.creatingRdv = false;
+        this.createRdvError = toApiError(err).message;
+      },
+    });
+  }
+  confirmerRdv(rdv: RendezVous): void {
+    this.rdvActionLoadingId = rdv.id;
+    this.rdvActionMessage = null;
+    this.rdvActionError = null;
+
+    this.rendezVousService.confirmer(rdv.id).subscribe({
+      next: () => {
+        this.rdvActionLoadingId = null;
+        this.rdvActionMessage = `Appointment ${rdv.reference} confirmed.`;
+        this.chargerRendezVous();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.rdvActionLoadingId = null;
+        this.rdvActionError = toApiError(err).message;
+      },
+    });
+  }
+
+  annulerRdv(rdv: RendezVous): void {
+    this.rdvActionLoadingId = rdv.id;
+    this.rdvActionMessage = null;
+    this.rdvActionError = null;
+
+    this.rendezVousService.annuler(rdv.id).subscribe({
+      next: () => {
+        this.rdvActionLoadingId = null;
+        this.rdvActionMessage = `Appointment ${rdv.reference} cancelled.`;
+        this.chargerRendezVous();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.rdvActionLoadingId = null;
+        this.rdvActionError = toApiError(err).message;
+      },
+    });
+  }
+
   get filtrees(): Reclamation[] {
     const q = this.search.trim().toLowerCase();
     return this.reclamations.filter(r =>
